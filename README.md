@@ -1,7 +1,7 @@
 # ExcelTool
 
 面向人和 AI Agent 的 `.xls/.xlsx` 命令行工具。它提供稳定的局部查看、二维
-JSON 批量写入、查找、范围样式、sheet/行/列结构操作，以及单工作簿事务式 patch，调用者
+JSON 批量写入、Markdown 图文导出、查找、范围样式、sheet/行/列结构操作，以及单工作簿事务式 patch，调用者
 无需为每次修改临时编写脚本。
 
 ## 开始使用
@@ -124,6 +124,49 @@ sheet 时输出 `{file, sheets}`，每个 sheet 独立包含范围和 values。
 槽：拉丁字母/数字检查 Western，中日韩文字检查 Asian，阿拉伯/希伯来文字检查
 Complex；结果仍完整报告三槽，便于识别 LibreOffice 的回退。`--include-style` 必须与 `--json-full`
 一起使用，避免破坏可回写的裸二维 JSON。
+
+## 导出 Markdown
+
+将一个 `.xls` 或 `.xlsx` 工作簿只读导出到新目录或已有空目录。
+
+```bash
+./exceltool export --file "签到活动.xlsx" --format markdown --out "签到活动"
+./exceltool export --file "规则.xls" --format markdown --out "规则" --json
+```
+
+从 `签到活动/index.md` 打开索引，按工作簿顺序进入 `活动概述.md`、
+`每日签到.md` 等文档。单表也有索引。图片按表分目录，例如 `images/每日签到/001.png`。
+调整工作表顺序只改变索引顺序，文档和图片路径不变。
+
+索引和标题保留原表名。文件名中的不兼容字符会替换，并避开系统保留名。
+与 `index.md` 或其他文件重名时按名称确定后缀，例如 `index-2.md`，
+对应图片目录也使用相同后缀。链接使用相对路径，
+请一起移动整个目录。已有非空目录、文件或符号链接会被拒绝，请另选目录。
+
+默认只打印结果摘要。`--json` 返回 `index`、`sheet_count`、`image_count` 和
+`warnings`。请检查 `status` 判断是否需要回看原表。
+
+| status | 结果 | 退出码 |
+| --- | --- | --- |
+| `complete` | 已生成目录，没有发现未导出的对象 | 0 |
+| `partial` | 已生成目录，正文和 warnings 标出未导出对象的 sheet、cell 和 reason | 0 |
+| `failed` | 源文件、输出或引用检查失败，错误写入 stderr | 非零 |
+
+### 阅读与限制
+
+- 使用支持 Markdown 表格和 `<br>` 的阅读器。正文按行列顺序保留内容，按编号、
+  合并、样式和相邻行识别标题与表格。合并内容只写一次，跨行分组附原范围。
+  布局复杂时可能无法准确分段，无法判断的多列内容按坐标列出。
+- 数据取 LibreOffice 的显示文本，包括公式结果。日期、区域格式及公式重算结果
+  可能与 Excel 有差异。导出面向阅读，需要回写数据时使用 `view --json`。
+- 普通嵌入图片按锚点排列。XLSX 还支持以固定图片 ID 引用本地媒体的
+  `DISPIMG` 公式和 Excel 的单元格内嵌图片（`_localImage`）。图片替换相应的缓存
+  占位值，普通错误值保留。重复图片按每处引用计数。表内图片尽量放在对应行，
+  无法放入时紧邻表格并标注位置。图片需能由当前 LibreOffice 解码。
+  单元格图片无法解析时，请根据 `warnings` 提示回看原表。
+  `IMAGE` 外链公式、图表、文本框、箭头、组合形状及外链图片等
+  不作渲染，不执行 OCR，也不还原裁剪和像素布局。只对读取到的对象报告缺失，
+  旧版 XLS 的可检测范围取决于 LibreOffice 的导入能力。
 
 ## Sheet 操作
 
@@ -596,8 +639,8 @@ cp -- book.xls book.xls.bak
 --out result.xls --overwrite
 ```
 
-`--out` 只支持同格式另存：`.xls` 必须输出为 `.xls`，`.xlsx` 必须输出为
-`.xlsx`；ExcelTool 不提供格式转换。
+编辑命令的 `--out` 只支持同格式另存。`.xls` 必须输出为 `.xls`，`.xlsx` 必须输出为
+`.xlsx`。`export` 的 `--out` 则指定 Markdown 目录。
 
 无论修改原文件还是另存，编辑都在临时副本中完成，保存后重新打开验证，成功后
 才原子发布。普通编辑命令执行一个操作；`patch` 在一次保存中顺序执行多个操作。

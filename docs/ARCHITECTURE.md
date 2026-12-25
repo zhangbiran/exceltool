@@ -18,6 +18,7 @@ LibreOffice 和 `python3-uno`。代价是存在外部进程依赖，保存时也
   守护和 Windows Job Object 进程树所有权。
 - `engine.py`：启动隔离 LibreOffice、连接已有 UNO endpoint、工作簿读写与低层操作。
 - `operations.py`：查看、查找、矩阵/范围、sheet、行和列的用户语义。
+- `exporting.py`、`export_images.py`、`markdown.py` 分别负责只读目录导出、绘图提取和 Markdown 渲染。
 - `fonts.py`：在 Unix-like 系统通过 fontconfig、在 Windows 通过字体注册表精确检查
   请求字体与系统解析字体。
 - `locking.py`：按操作系统用户隔离工作簿命令，处理竞争等待和异常退出释放。
@@ -67,6 +68,26 @@ JSON 用于审计和多 sheet 查看。每次调用只打开一个工作簿；�
 `style --range CELL` 分别复用矩阵写入与范围编辑路径。
 批注使用独立的 `comment --cell CELL --text TEXT` 命令，因为批注不是单元格内容或
 样式；它通过 sheet annotations 写入或替换，并在重开后同时验证批注文本与原内容。
+
+## Markdown 目录导出
+
+`export` 在同一工作簿锁及会话内只读打开文件。按内容类型查询非空区域，读取
+显示文本和合并范围。绘图独立遍历，不受有文字的末行末列限制。XLSX 按包内关系
+从工作表定位绘图和原图，XLS 使用 UNO 绘图层。XLSX 的 DISPIMG 按固定 ID 查
+cellimages 及其关系。带 vm 的单元格通过 valueMetadata、futureMetadata 和富数据记录
+查结构，只将 _localImage 的 LocalImageIdentifier 解析为本地媒体关系。已确认图片
+的缓存值由引用或缺失提示替代，其他值保留。按锚点排序后逐次编号，格式根据
+实际字节识别。会话保留已连接的 UNO 上下文，只有导出图片时才在该 LibreOffice
+实例中创建 GraphicProvider 并解码暂存文件。解码失败的图片不生成链接，原位记录
+缺失原因。渲染器根据行列关系区分标题、段落和有明确表头的连续区域。
+
+工作表名经跨平台文件名处理后同时用于文档和图片子目录。按原名优先、名称排序分配
+唯一名称，保留 index，避开大小写和 Unicode 规范化冲突。仅索引依赖工作簿表序。
+
+导出在输出目录同级暂存。检查 Markdown 回读、引用顺序、目标文件和源文件哈希后
+才发布目录。文件、符号链接和非空目录不能作为目标。完整结果和有缺失提示的结果
+都返回已发布目录，分别使用 `complete` 和 `partial`。后者在原位置与摘要列出原因。
+源文件、写入或引用校验失败使用现有非零错误码，返回 `failed`，不进入编辑或保存流程。
 
 ## 写入流程
 

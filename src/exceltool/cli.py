@@ -122,7 +122,7 @@ def window_options(args):
 
 
 def build_parser():
-    parser = ExcelToolArgumentParser(prog="exceltool", description="查看和局部编辑 .xls/.xlsx")
+    parser = ExcelToolArgumentParser(prog="exceltool", description="查看、导出和局部编辑 .xls/.xlsx")
     parser.add_argument("--version", action="version", version="exceltool %s" % __version__)
     parser.add_argument(
         "--no-daemon",
@@ -149,6 +149,12 @@ def build_parser():
     view_json = view.add_mutually_exclusive_group()
     view_json.add_argument("--json", action="store_true", help="输出可回写的纯二维 JSON 数组")
     view_json.add_argument("--json-full", action="store_true", help="输出带文件、sheet 和范围元数据的 JSON")
+
+    export = commands.add_parser("export", help="只读导出工作簿为 Markdown 目录")
+    add_file(export)
+    export.add_argument("--format", required=True, choices=("markdown",), action=StoreOnce)
+    export.add_argument("--out", required=True, action=StoreOnce, help="新目录或已有空目录")
+    add_json(export)
 
     write = commands.add_parser("write", help="从起始单元格批量写入二维 JSON")
     add_file_sheet(write)
@@ -559,7 +565,25 @@ def run_patch(args, session=None):
     return result
 
 
+def run_export(args, session=None):
+    from .exporting import export_markdown
+
+    result = export_markdown(args.file, args.out, session)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False))
+    else:
+        status = "部分内容未导出" if result["warnings"] else "完整导出"
+        print("%s，%d 张工作表，%d 张图片。索引: %s" % (
+            status, result["sheet_count"], result["image_count"], result["index"]
+        ))
+        for warning in result["warnings"]:
+            print("%(sheet)s!%(cell)s: %(reason)s，请回看原表。" % warning)
+    return result
+
+
 def dispatch_workbook_command(args, session=None):
+    if args.command == "export":
+        return run_export(args, session)
     if args.command == "view":
         return run_view(args, session)
     if args.command == "patch":
@@ -619,6 +643,8 @@ def main(argv=None):
         return 0
     except ExcelToolError as exc:
         payload = {"ok": False, "error": exc.message, "code": exc.code}
+        if args.command == "export":
+            payload.update({"operation": "export", "status": "failed"})
         if args.command == "patch":
             payload.update({"operation": "patch", "published": False})
         if hasattr(exc, "details"):
@@ -633,6 +659,8 @@ def main(argv=None):
         return 130
     except Exception as exc:
         payload = {"ok": False, "error": "操作失败: %s" % exc, "code": 5}
+        if args.command == "export":
+            payload.update({"operation": "export", "status": "failed"})
         if args.command == "patch":
             payload.update({"operation": "patch", "published": False})
         if getattr(args, "json", False) or getattr(args, "json_full", False):

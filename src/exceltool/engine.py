@@ -44,6 +44,7 @@ class LibreOfficeSession:
         self.process = None
         self.profile = None
         self.desktop = None
+        self._office_context = None
         self.host = "127.0.0.1"
         self.port = None
         self.guard_process_tree = guard_process_tree
@@ -99,6 +100,7 @@ class LibreOfficeSession:
                 self.desktop = context.ServiceManager.createInstanceWithContext(
                     "com.sun.star.frame.Desktop", context
                 )
+                self._office_context = context
                 return self
             except Exception as exc:  # UNO exposes implementation-specific exceptions
                 last_error = exc
@@ -108,6 +110,16 @@ class LibreOfficeSession:
             stderr = self.process.stderr.read().decode("utf-8", "replace").strip()
         self.close()
         raise ExcelToolError("LibreOffice 连接失败: %s%s" % (last_error or "进程退出", ": " + stderr if stderr else ""))
+
+    def graphic_provider(self):
+        """Use the running office's image filters, never the CLI's local UNO context."""
+        context = self._office_context
+        provider = context.ServiceManager.createInstanceWithContext(
+            "com.sun.star.graphic.GraphicProvider", context
+        )
+        if provider is None:
+            raise UnsupportedError("LibreOffice 无法提供图片解码服务")
+        return provider
 
     def load(self, path, read_only=False):
         path = Path(path)
@@ -145,6 +157,7 @@ class LibreOfficeSession:
             raise ExcelToolError("无法检查 LibreOffice 残留组件: %s" % exc)
 
     def close(self):
+        self._office_context = None
         if self.desktop is not None:
             try:
                 self.desktop.terminate()
@@ -214,6 +227,7 @@ class LibreOfficeConnection(LibreOfficeSession):
                 self.desktop = context.ServiceManager.createInstanceWithContext(
                     "com.sun.star.frame.Desktop", context
                 )
+                self._office_context = context
                 return self
             except Exception as exc:
                 last_error = exc
@@ -222,6 +236,7 @@ class LibreOfficeConnection(LibreOfficeSession):
         raise ExcelToolError("LibreOffice 连接失败: %s" % (last_error or "连接超时"))
 
     def close(self):
+        self._office_context = None
         self.desktop = None
         self.process = None
         self.profile = None
