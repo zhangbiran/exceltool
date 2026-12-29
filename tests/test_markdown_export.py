@@ -256,6 +256,15 @@ class MarkdownTests(unittest.TestCase):
         self.assertIn("`C4` \\[原文\\](file)", body)
         self.assertNotIn("| ---", body)
 
+    def test_literal_ranges_and_strikethrough_in_export(self):
+        rows = {0: {0: Cell("时段"), 1: Cell("奖励")},
+                1: {0: Cell("1~3天，4~7天"), 1: Cell("10~20 或 30~40")},
+                3: {0: Cell("~待确认~ 和 ~~已确认~~")}}
+        body = render_sheet("1~3月与4~6月", rows, {})
+        self.assertIn("# 1&#126;3月与4&#126;6月\n", body)
+        self.assertIn("| 1&#126;3天，4&#126;7天 | 10&#126;20 或 30&#126;40 |", body)
+        self.assertIn("&#126;待确认&#126; 和 &#126;&#126;已确认&#126;&#126;", body)
+
     def test_blank_and_adjacent_image_columns(self):
         rows = {0: {0: Cell("序号"), 2: Cell("名称")},
                 1: {0: Cell("0", False), 2: Cell("a|b\n![]()")}}

@@ -57,7 +57,8 @@ def escape(text):
     text = html.escape(text, quote=False).replace("\r\n", "\n").replace("\r", "\n")
     text = re.sub(r"([\\`*\[\]|])", r"\\\1", text)
     text = re.sub(r"(?<!\w)_|_(?!\w)", r"\\_", text)
-    text = text.replace("~~", "&#126;&#126;")
+    # GFM also pairs single tildes, including those in two numeric ranges.
+    text = text.replace("~", "&#126;")
     text = re.sub(r"#+$", lambda m: "&#35;" * len(m[0]), text)
     text = re.sub(r"^(\s*(?:\d{1,9})?)([.)#+-])(?=\s|$|[-#])", r"\1\\\2", text)
     text = re.sub(r"^ +| +$| {2,}", lambda m: "&#160;" * len(m[0]), text, flags=re.M)
